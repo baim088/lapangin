@@ -240,9 +240,6 @@
                                         <span class="material-symbols-outlined text-[16px] text-pitch-emerald">receipt_long</span>
                                         <span>{{ $court->booking_items_count }} kali dibooking</span>
                                     </div>
-                                    <a href="{{ route('lapangan.detail', $court->slug) }}" target="_blank" class="text-action-orange font-bold hover:underline flex items-center gap-0.5">
-                                        Lihat Publik <span class="material-symbols-outlined text-[14px]">open_in_new</span>
-                                    </a>
                                 </div>
                                 <div class="flex items-center gap-2">
                                     <button
