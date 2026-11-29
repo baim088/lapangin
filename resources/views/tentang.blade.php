@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta name="description" content="Tentang Lapangin - Profil platform sistem booking lapangan olahraga online modern. Menghilangkan double-booking dengan sistem kunci waktu 10 menit.">
     <title>Tentang Kami - {{ config('app.name', 'Lapangin') }}</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
 
     <!-- Google Fonts: Teko & Nunito Sans -->
     <link rel="preconnect" href="https://fonts.googleapis.com">

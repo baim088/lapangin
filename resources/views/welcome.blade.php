@@ -6,6 +6,7 @@
     <meta name="description" content="Lapangin - Sistem booking lapangan olahraga online real-time. Futsal, Badminton, Mini Soccer, Padel. Anti double-booking dengan slot lock 10 menit.">
     <meta name="keywords" content="booking lapangan, sewa lapangan futsal, badminton, mini soccer, padel, lapangin, reservasi olahraga">
     <title>LapangIn - Sistem Booking Lapangan Olahraga Real-Time</title>
+    <link rel="icon" type="image/x-icon" href="{{ asset('favicon.ico') }}">
 
     <!-- Google Fonts: Teko (Headings), Nunito Sans & Plus Jakarta Sans (Body & UI) -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
