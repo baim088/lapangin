@@ -163,6 +163,57 @@ class OperatorPanelTest extends TestCase
         $response->assertDontSee('Pendapatan 7 Hari');
     }
 
+    public function test_super_admin_venue_switcher_scopes_operator_panel(): void
+    {
+        $superAdmin = User::factory()->create(['role' => UserRole::SuperAdmin]);
+
+        $otherCourt = Court::create([
+            'venue_id' => $this->otherVenue->id,
+            'name' => 'Lapangan Badminton 1',
+            'slug' => 'lapangan-badminton-1',
+            'sport_category' => SportCategory::Badminton,
+            'status' => CourtStatus::Active,
+            'price_regular' => 90000,
+            'price_prime' => 130000,
+            'surface_type' => 'Vinyl',
+        ]);
+
+        $service = app(BookingService::class);
+
+        $bookingA = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['08:00'],
+            paymentMethod: PaymentMethod::Cash,
+            customerData: ['name' => 'Penyewa Venue A', 'phone' => '081200007777']
+        );
+
+        $bookingB = $service->createPending(
+            user: $this->customer,
+            court: $otherCourt,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['08:00'],
+            paymentMethod: PaymentMethod::Cash,
+            customerData: ['name' => 'Penyewa Venue B', 'phone' => '081200008888']
+        );
+
+        $switched = $this->actingAs($superAdmin)->get(route('operator.booking', [
+            'venue_id' => $this->otherVenue->id,
+        ]));
+
+        $switched->assertOk();
+        $switched->assertViewHas('venue', fn (Venue $venue) => $venue->is($this->otherVenue));
+        $switched->assertSee($bookingB->booking_code);
+        $switched->assertDontSee($bookingA->booking_code);
+
+        // The chosen venue is remembered on later pages that carry no venue_id query parameter.
+        $followUp = $this->actingAs($superAdmin)->get(route('operator.jadwal'));
+
+        $followUp->assertOk();
+        $followUp->assertViewHas('venue', fn (Venue $venue) => $venue->is($this->otherVenue));
+    }
+
     public function test_operator_can_confirm_pending_booking(): void
     {
         $service = app(BookingService::class);

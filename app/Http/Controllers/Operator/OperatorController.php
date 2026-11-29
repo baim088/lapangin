@@ -46,6 +46,14 @@ class OperatorController extends Controller
     {
         if ($user->isSuperAdmin()) {
             $accessibleVenues = Venue::all();
+
+            if ($requestedVenueId) {
+                // Remember the super admin's operator-panel venue so later pages and POST actions stay in context.
+                session(['operator.active_venue_id' => $requestedVenueId]);
+            } else {
+                $requestedVenueId = (int) session('operator.active_venue_id') ?: null;
+            }
+
             $activeVenue = $requestedVenueId
                 ? ($accessibleVenues->firstWhere('id', $requestedVenueId) ?? $accessibleVenues->first())
                 : $accessibleVenues->first();
@@ -74,12 +82,20 @@ class OperatorController extends Controller
     }
 
     /**
+     * Venue chosen through the operator-panel venue switcher, if any.
+     */
+    protected function requestedVenueId(Request $request): ?int
+    {
+        return $request->filled('venue_id') ? (int) $request->query('venue_id') : null;
+    }
+
+    /**
      * Display operator dashboard with KPIs and today's incoming bookings for their assigned venue.
      */
     public function dashboard(Request $request): View
     {
         $user = $request->user();
-        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($user);
+        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($user, $this->requestedVenueId($request));
 
         $today = Carbon::today()->toDateString();
         $now = Carbon::now();
@@ -225,7 +241,7 @@ class OperatorController extends Controller
         ]);
 
         $token = trim($validated['token']);
-        ['accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user());
+        ['accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
         $venueIds = $accessibleVenues->pluck('id')->all();
 
         $booking = Booking::with(['items.court', 'venue'])
@@ -291,7 +307,7 @@ class OperatorController extends Controller
      */
     public function confirm(Booking $booking, Request $request): RedirectResponse
     {
-        ['activeVenue' => $venue] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
         abort_if((int) $booking->venue_id !== (int) $venue->id, 403, 'Akses ditolak: Anda hanya berwenang pada venue Anda.');
 
         $this->bookingService->confirmByOperator($booking, $request->user());
@@ -305,7 +321,7 @@ class OperatorController extends Controller
     public function settle(Booking $booking, Request $request): RedirectResponse
     {
         $user = $request->user();
-        ['activeVenue' => $venue] = $this->resolveVenues($user);
+        ['activeVenue' => $venue] = $this->resolveVenues($user, $this->requestedVenueId($request));
 
         abort_if((int) $booking->venue_id !== (int) $venue->id, 403, 'Akses ditolak: Anda hanya berwenang memproses pelunasan di venue tempat Anda ditugaskan.');
 
@@ -331,7 +347,7 @@ class OperatorController extends Controller
      */
     public function reject(Booking $booking, RejectBookingRequest $request): RedirectResponse
     {
-        ['activeVenue' => $venue] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
         abort_if((int) $booking->venue_id !== (int) $venue->id, 403, 'Akses ditolak: Anda hanya berwenang pada venue Anda.');
 
         $this->bookingService->rejectByOperator($booking, $request->user(), $request->validated('reason'));
@@ -344,7 +360,7 @@ class OperatorController extends Controller
      */
     public function cancel(Booking $booking, CancelBookingRequest $request): RedirectResponse
     {
-        ['activeVenue' => $venue] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
         abort_if((int) $booking->venue_id !== (int) $venue->id, 403, 'Akses ditolak: Anda hanya berwenang pada venue Anda.');
 
         $this->bookingService->cancelConfirmedByOperator($booking, $request->user(), $request->validated('reason'));
@@ -357,7 +373,7 @@ class OperatorController extends Controller
      */
     public function bookingList(Request $request): View
     {
-        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
 
         $search = $request->query('search', '');
         $activeFilter = $request->query('status', 'all');
@@ -399,7 +415,7 @@ class OperatorController extends Controller
         $user = $request->user();
         ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues(
             $user,
-            $request->filled('venue_id') ? (int) $request->query('venue_id') : null
+            $this->requestedVenueId($request)
         );
 
         $period = $request->query('period', 'harian');
@@ -493,7 +509,7 @@ class OperatorController extends Controller
     public function exportCsv(Request $request): StreamedResponse|Response
     {
         $user = $request->user();
-        ['activeVenue' => $venue] = $this->resolveVenues($user);
+        ['activeVenue' => $venue] = $this->resolveVenues($user, $this->requestedVenueId($request));
 
         $search = (string) $request->query('search', '');
         $activeFilter = (string) $request->query('status', 'all');
@@ -562,7 +578,7 @@ class OperatorController extends Controller
         $user = $request->user();
         ['activeVenue' => $venue] = $this->resolveVenues(
             $user,
-            $request->filled('venue_id') ? (int) $request->query('venue_id') : null
+            $this->requestedVenueId($request)
         );
 
         [
@@ -637,7 +653,10 @@ class OperatorController extends Controller
      */
     public function jadwal(Request $request): View
     {
-        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
+
+        // The schedule view lists every court of the venue, including when a single court is filtered.
+        $venue->load('courts');
 
         $selectedDate = $request->query('date', Carbon::today()->toDateString());
         $selectedCourt = $request->query('court', 'all');
@@ -676,7 +695,7 @@ class OperatorController extends Controller
      */
     public function blockSlot(BlockSlotRequest $request): RedirectResponse
     {
-        ['activeVenue' => $venue] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
         $court = Court::where('id', $request->validated('court_id'))
             ->where('venue_id', $venue->id)
             ->firstOrFail();
@@ -722,7 +741,7 @@ class OperatorController extends Controller
      */
     public function unblockSlot(int $id, Request $request): RedirectResponse
     {
-        ['activeVenue' => $venue] = $this->resolveVenues($request->user());
+        ['activeVenue' => $venue] = $this->resolveVenues($request->user(), $this->requestedVenueId($request));
 
         $slot = CourtSlot::where('id', $id)
             ->whereHas('court', fn ($q) => $q->where('venue_id', $venue->id))
