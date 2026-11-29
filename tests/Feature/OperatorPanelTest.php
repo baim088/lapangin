@@ -361,6 +361,38 @@ class OperatorPanelTest extends TestCase
         ]);
     }
 
+    public function test_operator_can_block_slot_as_event_and_unblock_it(): void
+    {
+        $bookingDate = Carbon::tomorrow()->toDateString();
+
+        $response = $this->actingAs($this->operator)->post(route('operator.jadwal.block'), [
+            'court_id' => $this->court->id,
+            'booking_date' => $bookingDate,
+            'start_time' => '16:00',
+            'block_type' => SlotBlockType::Event->value,
+            'note' => 'Turnamen antar RT',
+        ]);
+
+        $response->assertRedirect();
+        $this->assertDatabaseHas('court_slots', [
+            'court_id' => $this->court->id,
+            'start_time' => '16:00:00',
+            'block_type' => SlotBlockType::Event->value,
+            'note' => 'Turnamen antar RT',
+        ]);
+
+        $slot = CourtSlot::where('court_id', $this->court->id)
+            ->whereDate('booking_date', $bookingDate)
+            ->where('start_time', '16:00:00')
+            ->firstOrFail();
+
+        $this->actingAs($this->operator)
+            ->delete(route('operator.jadwal.unblock', $slot->id))
+            ->assertRedirect();
+
+        $this->assertDatabaseMissing('court_slots', ['id' => $slot->id]);
+    }
+
     public function test_operator_cannot_block_already_occupied_slot(): void
     {
         $bookingDate = Carbon::tomorrow()->toDateString();

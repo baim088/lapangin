@@ -706,6 +706,8 @@ class OperatorController extends Controller
         $startTime = $carbonStart->format('H:i:00');
         $endTime = $carbonStart->copy()->addHour()->format('H:i:00');
 
+        $blockType = SlotBlockType::tryFrom((string) $request->validated('block_type')) ?? SlotBlockType::Maintenance;
+
         $now = Carbon::now();
 
         // Check if slot is occupied
@@ -728,7 +730,7 @@ class OperatorController extends Controller
             'booking_date' => $bookingDate,
             'start_time' => $startTime,
             'end_time' => $endTime,
-            'block_type' => SlotBlockType::Maintenance,
+            'block_type' => $blockType,
             'locked_until' => null,
             'note' => $request->validated('note'),
         ]);
@@ -745,8 +747,12 @@ class OperatorController extends Controller
 
         $slot = CourtSlot::where('id', $id)
             ->whereHas('court', fn ($q) => $q->where('venue_id', $venue->id))
-            ->where('block_type', SlotBlockType::Maintenance)
-            ->firstOrFail();
+            ->whereIn('block_type', [SlotBlockType::Maintenance, SlotBlockType::Event])
+            ->first();
+
+        if (! $slot) {
+            return back()->withErrors(['error' => 'Slot ini bukan blokir manual, sehingga tidak dapat dibuka dari menu ini.']);
+        }
 
         $slot->delete();
 
