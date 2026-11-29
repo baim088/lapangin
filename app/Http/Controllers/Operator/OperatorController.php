@@ -711,7 +711,7 @@ class OperatorController extends Controller
             'end_time' => $endTime,
             'block_type' => SlotBlockType::Maintenance,
             'locked_until' => null,
-            'notes' => $request->validated('reason') ?? 'Diblokir oleh operator',
+            'note' => $request->validated('note'),
         ]);
 
         return back()->with('status', "Slot {$startTime} pada {$court->name} berhasil diblokir.");
