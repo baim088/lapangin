@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Enums\BookingStatus;
 use App\Models\Booking;
+use App\Models\Payment;
 use Barryvdh\DomPDF\Facade\Pdf;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -170,6 +171,143 @@ class ReportExportService
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download($filename);
+    }
+
+    /**
+     * Stream the operator shift recap (payment ledger) as a UTF-8 CSV file.
+     *
+     * @param  Collection<int, Payment>  $payments
+     */
+    public function exportShiftRecapCsv(string $filename, Collection $payments): StreamedResponse
+    {
+        $headers = [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="'.$filename.'"',
+        ];
+
+        $callback = function () use ($payments): void {
+            $handle = fopen('php://output', 'w');
+            if ($handle === false) {
+                return;
+            }
+
+            // UTF-8 BOM for proper Excel compatibility
+            fwrite($handle, "\xEF\xBB\xBF");
+
+            fputcsv($handle, [
+                'Waktu',
+                'Kode Booking',
+                'Penyewa',
+                'Nomor WhatsApp',
+                'Lapangan',
+                'Jadwal Main',
+                'Jenis Transaksi',
+                'Metode Bayar',
+                'Nominal (Rp)',
+            ]);
+
+            foreach ($payments as $payment) {
+                $row = $this->formatShiftPaymentRow($payment);
+
+                fputcsv($handle, [
+                    $row['time'],
+                    $row['booking_code'],
+                    $row['customer_name'],
+                    $row['customer_phone'],
+                    $row['court'],
+                    $row['schedule'],
+                    $row['type'],
+                    $row['method'],
+                    $row['amount'],
+                ]);
+            }
+
+            fclose($handle);
+        };
+
+        return response()->stream($callback, 200, $headers);
+    }
+
+    /**
+     * Render the operator shift recap (payment ledger) as a PDF document.
+     *
+     * @param  array{title?: string, subtitle?: string, scope?: string, filter?: string, printed_by?: string, printed_at?: string}  $meta
+     * @param  array<string, string>  $summary
+     * @param  Collection<int, Payment>  $payments
+     */
+    public function exportShiftRecapPdf(
+        string $filename,
+        array $meta,
+        array $summary,
+        Collection $payments
+    ): Response {
+        $entries = $payments->map(fn (Payment $payment) => $this->formatShiftPaymentRow($payment))->all();
+
+        $pdf = Pdf::loadView('exports.shift-recap-pdf', [
+            'meta' => $meta,
+            'summary' => $summary,
+            'entries' => $entries,
+        ])->setPaper('a4', 'portrait');
+
+        return $pdf->download($filename);
+    }
+
+    /**
+     * Normalize a payment into plain text values for the shift recap.
+     *
+     * @return array{
+     *     time: string,
+     *     booking_code: string,
+     *     customer_name: string,
+     *     customer_phone: string,
+     *     court: string,
+     *     schedule: string,
+     *     type: string,
+     *     method: string,
+     *     amount: int
+     * }
+     */
+    private function formatShiftPaymentRow(Payment $payment): array
+    {
+        $booking = $payment->booking;
+        $firstItem = $booking?->items->first();
+
+        $schedule = '-';
+        if ($firstItem) {
+            $date = $firstItem->booking_date
+                ? Carbon::parse($firstItem->booking_date)->translatedFormat('d M Y')
+                : '-';
+            $times = $booking->items->pluck('start_time')
+                ->map(fn (?string $time) => $time ? substr($time, 0, 5) : '')
+                ->filter()
+                ->join(', ');
+            $schedule = $times !== '' ? "{$date} ({$times} WIB)" : $date;
+        }
+
+        return [
+            'time' => $payment->verified_at?->format('d/m/Y H:i') ?? '-',
+            'booking_code' => $booking?->booking_code ?? '-',
+            'customer_name' => $booking?->customer_name ?? '-',
+            'customer_phone' => $booking?->customer_phone ?? '-',
+            'court' => $firstItem?->court?->name ?? 'Lapangan',
+            'schedule' => $schedule,
+            'type' => $this->shiftPaymentTypeLabel($payment->payment_type),
+            'method' => $payment->payment_method?->label() ?? '-',
+            'amount' => (int) $payment->amount,
+        ];
+    }
+
+    /**
+     * Human readable label for a payment row in the shift recap.
+     */
+    private function shiftPaymentTypeLabel(?string $type): string
+    {
+        return match ($type) {
+            'dp' => 'DP (Uang Muka)',
+            'full' => 'Full Payment',
+            'settlement' => 'Pelunasan On-Site',
+            default => $type !== null && $type !== '' ? ucfirst($type) : '-',
+        };
     }
 
     /**

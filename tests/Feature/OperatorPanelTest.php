@@ -368,4 +368,106 @@ class OperatorPanelTest extends TestCase
         $newCourt->refresh();
         $this->assertEquals(CourtStatus::Maintenance, $newCourt->status);
     }
+
+    public function test_operator_laporan_only_shows_own_shift_recap(): void
+    {
+        Carbon::setTestNow('2026-11-09 20:00:00');
+
+        $secondOperator = User::factory()->create([
+            'role' => UserRole::Operator,
+            'venue_id' => $this->venue->id,
+        ]);
+
+        $service = app(BookingService::class);
+
+        $ownBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['10:00'],
+            paymentMethod: PaymentMethod::Cash,
+            customerData: ['name' => 'Shift Operator Ini', 'phone' => '081200001111']
+        );
+        $service->confirmByOperator($ownBooking, $this->operator);
+
+        $otherBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['11:00'],
+            paymentMethod: PaymentMethod::Qris,
+            customerData: ['name' => 'Shift Operator Lain', 'phone' => '081200002222']
+        );
+        $service->confirmByOperator($otherBooking, $secondOperator);
+
+        $response = $this->actingAs($this->operator)->get(route('operator.laporan', ['period' => 'harian']));
+
+        $response->assertOk();
+        $response->assertViewHas('shiftPaymentCount', 1);
+        $response->assertViewHas('totalCollected', 120000);
+        $response->assertViewHas('cashCollected', 120000);
+        $response->assertViewHas('checkInCount', 0);
+        $response->assertSee($ownBooking->booking_code);
+        $response->assertDontSee($otherBooking->booking_code);
+
+        // Venue-wide financial data must not be exposed to the operator.
+        $response->assertViewMissing('grossRevenue');
+        $response->assertViewMissing('receivables');
+        $response->assertDontSee('Gross Transaction');
+        $response->assertDontSee('Sisa Tagihan');
+    }
+
+    public function test_operator_laporan_export_only_contains_own_shift_transactions(): void
+    {
+        Carbon::setTestNow('2026-11-09 20:00:00');
+
+        $secondOperator = User::factory()->create([
+            'role' => UserRole::Operator,
+            'venue_id' => $this->venue->id,
+        ]);
+
+        $service = app(BookingService::class);
+
+        $ownBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['12:00'],
+            paymentMethod: PaymentMethod::Qris,
+            customerData: ['name' => 'Ekspor Shift Sendiri', 'phone' => '081200003333']
+        );
+        $service->confirmByOperator($ownBooking, $this->operator);
+
+        $otherBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::tomorrow()->toDateString(),
+            startTimes: ['13:00'],
+            paymentMethod: PaymentMethod::Qris,
+            customerData: ['name' => 'Ekspor Shift Lain', 'phone' => '081200004444']
+        );
+        $service->confirmByOperator($otherBooking, $secondOperator);
+
+        $csv = $this->actingAs($this->operator)->get(route('operator.laporan.export', [
+            'format' => 'csv',
+            'period' => 'harian',
+        ]));
+
+        $csv->assertOk();
+        $csv->assertHeader('Content-Type', 'text/csv; charset=UTF-8');
+
+        $content = $csv->streamedContent();
+        $this->assertStringContainsString('Nominal (Rp)', $content);
+        $this->assertStringContainsString($ownBooking->booking_code, $content);
+        $this->assertStringNotContainsString($otherBooking->booking_code, $content);
+
+        $pdf = $this->actingAs($this->operator)->get(route('operator.laporan.export', [
+            'format' => 'pdf',
+            'period' => 'harian',
+        ]));
+
+        $pdf->assertOk();
+        $this->assertStringContainsString('application/pdf', (string) $pdf->headers->get('content-type'));
+        $this->assertStringStartsWith('%PDF-', (string) $pdf->getContent());
+    }
 }

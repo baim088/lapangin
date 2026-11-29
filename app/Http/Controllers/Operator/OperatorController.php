@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Operator;
 
 use App\Enums\BookingStatus;
 use App\Enums\CourtStatus;
+use App\Enums\PaymentMethod;
 use App\Enums\PaymentStatus;
 use App\Enums\SlotBlockType;
 use App\Http\Controllers\Controller;
@@ -24,7 +25,6 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
-use Illuminate\Support\Str;
 use Illuminate\View\View;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
@@ -393,14 +393,18 @@ class OperatorController extends Controller
     }
 
     /**
-     * Financial Report strictly for the cashier's assigned venue.
+     * Shift recap for the cashier: only cash movements and check-ins handled by this operator.
+     * Venue-wide revenue figures are intentionally excluded because net revenue belongs to the owner.
      */
     public function laporan(Request $request): View
     {
         $user = $request->user();
-        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($user);
+        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues(
+            $user,
+            $request->filled('venue_id') ? (int) $request->query('venue_id') : null
+        );
 
-        $period = $request->query('period', 'bulanan');
+        $period = $request->query('period', 'harian');
         $today = Carbon::today();
 
         switch ($period) {
@@ -428,50 +432,42 @@ class OperatorController extends Controller
                 break;
         }
 
-        // Strictly single venue
-        $targetVenueIds = [$venue->id];
-
-        // 1. Total Nilai Transaksi (Gross Revenue)
-        $grossRevenue = (int) Booking::whereIn('venue_id', $targetVenueIds)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->whereNotIn('status', [BookingStatus::Cancelled, BookingStatus::Expired])
-            ->sum('total_amount');
-
-        // 2. Uang Masuk dari DP
-        $dpIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
-            ->where('payment_type', 'dp')
+        // Cash ledger of this shift: payments verified/handled by the operator (super admin sees the whole venue).
+        $shiftPaymentQuery = Payment::query()
+            ->whereHas('booking', fn ($q) => $q->where('venue_id', $venue->id))
             ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('amount');
+            ->whereBetween('verified_at', [$startDate, $endDate]);
 
-        // 3. Uang Masuk dari Pelunasan On-Site
-        $settlementIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
+        if (! $user->isSuperAdmin()) {
+            $shiftPaymentQuery->where('verified_by', $user->id);
+        }
+
+        $shiftPaymentCount = (clone $shiftPaymentQuery)->count();
+        $totalCollected = (int) (clone $shiftPaymentQuery)->sum('amount');
+        $cashCollected = (int) (clone $shiftPaymentQuery)
+            ->where('payment_method', PaymentMethod::Cash->value)
+            ->sum('amount');
+        $cashlessCollected = $totalCollected - $cashCollected;
+        $downPaymentCollected = (int) (clone $shiftPaymentQuery)
+            ->whereIn('payment_type', ['dp', 'full'])
+            ->sum('amount');
+        $settlementCollected = (int) (clone $shiftPaymentQuery)
             ->where('payment_type', 'settlement')
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
             ->sum('amount');
 
-        // 4. Uang Masuk dari Full Payment
-        $fullPaymentIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
-            ->where('payment_type', 'full')
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('amount');
+        $checkInQuery = Booking::query()
+            ->where('venue_id', $venue->id)
+            ->whereBetween('checked_in_at', [$startDate, $endDate]);
 
-        // Total Kas Masuk Riil
-        $totalCashIn = $dpIncome + $settlementIncome + $fullPaymentIncome;
+        if (! $user->isSuperAdmin()) {
+            $checkInQuery->where('checked_in_by', $user->id);
+        }
 
-        // 5. Sisa Tagihan (Piutang / Belum Lunas)
-        $receivables = (int) Booking::whereIn('venue_id', $targetVenueIds)
-            ->where('status', BookingStatus::DpPaid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('remaining_amount');
+        $checkInCount = $checkInQuery->count();
 
-        // List Bookings in period
-        $reportBookings = Booking::with(['items.court', 'user', 'payments', 'settledBy'])
-            ->whereIn('venue_id', $targetVenueIds)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->latest()
+        $shiftPayments = (clone $shiftPaymentQuery)
+            ->with(['booking.items.court'])
+            ->latest('verified_at')
             ->paginate(15)
             ->withQueryString();
 
@@ -482,13 +478,14 @@ class OperatorController extends Controller
             'periodLabel',
             'startDate',
             'endDate',
-            'grossRevenue',
-            'dpIncome',
-            'settlementIncome',
-            'fullPaymentIncome',
-            'totalCashIn',
-            'receivables',
-            'reportBookings'
+            'shiftPaymentCount',
+            'totalCollected',
+            'cashCollected',
+            'cashlessCollected',
+            'downPaymentCollected',
+            'settlementCollected',
+            'checkInCount',
+            'shiftPayments'
         ));
     }
 
@@ -560,12 +557,15 @@ class OperatorController extends Controller
     }
 
     /**
-     * Export operator financial report for their venue as CSV or formal text-based PDF.
+     * Export the operator's own shift recap (cash ledger) as CSV or PDF.
      */
     public function exportLaporan(Request $request): StreamedResponse|Response
     {
         $user = $request->user();
-        ['activeVenue' => $venue] = $this->resolveVenues($user);
+        ['activeVenue' => $venue] = $this->resolveVenues(
+            $user,
+            $request->filled('venue_id') ? (int) $request->query('venue_id') : null
+        );
 
         [
             'startDate' => $startDate,
@@ -574,76 +574,63 @@ class OperatorController extends Controller
         ] = $this->reportExportService->resolvePeriod($request);
 
         $format = strtolower((string) $request->query('format', 'csv'));
-        $targetVenueIds = [$venue->id];
 
-        $grossRevenue = (int) Booking::whereIn('venue_id', $targetVenueIds)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->whereNotIn('status', [BookingStatus::Cancelled, BookingStatus::Expired])
-            ->sum('total_amount');
-
-        $dpIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
-            ->where('payment_type', 'dp')
+        $shiftPaymentQuery = Payment::query()
+            ->whereHas('booking', fn ($q) => $q->where('venue_id', $venue->id))
             ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('amount');
+            ->whereBetween('verified_at', [$startDate, $endDate]);
 
-        $settlementIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
-            ->where('payment_type', 'settlement')
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('amount');
+        if (! $user->isSuperAdmin()) {
+            $shiftPaymentQuery->where('verified_by', $user->id);
+        }
 
-        $fullPaymentIncome = (int) Payment::whereHas('booking', fn ($q) => $q->whereIn('venue_id', $targetVenueIds))
-            ->where('payment_type', 'full')
-            ->where('status', PaymentStatus::Paid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('amount');
-
-        $totalCashIn = $dpIncome + $settlementIncome + $fullPaymentIncome;
-
-        $receivables = (int) Booking::whereIn('venue_id', $targetVenueIds)
-            ->where('status', BookingStatus::DpPaid)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->sum('remaining_amount');
-
-        $bookings = Booking::with(['venue', 'items.court', 'user', 'payment', 'payments', 'settledBy'])
-            ->whereIn('venue_id', $targetVenueIds)
-            ->whereBetween('created_at', [$startDate, $endDate])
-            ->latest()
+        $payments = (clone $shiftPaymentQuery)
+            ->with(['booking.items.court'])
+            ->latest('verified_at')
             ->get();
+
+        $checkInQuery = Booking::query()
+            ->where('venue_id', $venue->id)
+            ->whereBetween('checked_in_at', [$startDate, $endDate]);
+
+        if (! $user->isSuperAdmin()) {
+            $checkInQuery->where('checked_in_by', $user->id);
+        }
+
+        $totalCollected = (int) $payments->sum('amount');
+        $cashCollected = (int) $payments
+            ->filter(fn (Payment $payment) => $payment->payment_method === PaymentMethod::Cash)
+            ->sum('amount');
+
+        $summary = [
+            'Jumlah Transaksi Kas' => $payments->count().' transaksi',
+            'Total Kas Diterima' => 'Rp '.number_format($totalCollected, 0, ',', '.'),
+            'Kas Tunai' => 'Rp '.number_format($cashCollected, 0, ',', '.'),
+            'Kas Non-Tunai' => 'Rp '.number_format($totalCollected - $cashCollected, 0, ',', '.'),
+            'Total Check-In' => $checkInQuery->count().' booking',
+        ];
 
         $timestamp = now()->format('Ymd-His');
 
         if ($format === 'pdf') {
-            $summary = $this->reportExportService->buildSummary($bookings, [
-                'grossRevenue' => $grossRevenue,
-                'dpIncome' => $dpIncome,
-                'settlementIncome' => $settlementIncome,
-                'fullPaymentIncome' => $fullPaymentIncome,
-                'totalCashIn' => $totalCashIn,
-                'receivables' => $receivables,
-            ]);
-
-            return $this->reportExportService->exportBookingsPdf(
-                "operator-laporan-keuangan-{$timestamp}.pdf",
+            return $this->reportExportService->exportShiftRecapPdf(
+                "operator-rekap-shift-{$timestamp}.pdf",
                 [
-                    'title' => 'Laporan Keuangan & Kas Venue',
-                    'subtitle' => 'Rekapitulasi gross revenue, DP, pelunasan on-site, dan piutang',
+                    'title' => 'Rekap Shift Kasir',
+                    'subtitle' => 'Catatan transaksi kas dan check-in yang ditangani pada periode ini',
                     'scope' => $venue->name,
                     'filter' => $periodLabel,
                     'printed_by' => $user->name.' ('.$user->role->label().')',
                     'printed_at' => now()->translatedFormat('d M Y H:i'),
                 ],
                 $summary,
-                $bookings,
-                false
+                $payments
             );
         }
 
-        return $this->reportExportService->exportBookingsCsv(
-            "operator-laporan-keuangan-{$timestamp}.csv",
-            $bookings,
-            false
+        return $this->reportExportService->exportShiftRecapCsv(
+            "operator-rekap-shift-{$timestamp}.csv",
+            $payments
         );
     }
 

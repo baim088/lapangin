@@ -3,7 +3,7 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Laporan Keuangan - {{ $venue->name }} | {{ config('app.name', 'Lapangin') }}</title>
+    <title>Rekap Shift Kasir - {{ $venue->name }} | {{ config('app.name', 'Lapangin') }}</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Teko:wght@500;600;700&family=Nunito+Sans:wght@400;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -71,8 +71,8 @@
                         <span class="material-symbols-outlined text-[24px]">menu</span>
                     </button>
                     <div>
-                        <h1 class="font-headline text-lg font-bold text-on-surface">Laporan Keuangan & Kas Venue</h1>
-                        <p class="text-xs text-on-surface-variant">Rekapitulasi Gross Revenue, Pembayaran DP, Pelunasan On-Site, dan Piutang</p>
+                        <h1 class="font-headline text-lg font-bold text-on-surface">Rekap Shift Kasir</h1>
+                        <p class="text-xs text-on-surface-variant">Catatan transaksi kas &amp; check-in yang Anda tangani pada periode ini</p>
                     </div>
                 </div>
 
@@ -99,7 +99,7 @@
                 {{-- Periode Filter Bar --}}
                 <div class="bg-surface-white rounded-2xl border border-surface-container-high p-4 flex flex-wrap items-center justify-between gap-4">
                     <div class="flex flex-wrap items-center gap-2">
-                        <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mr-1">Periode:</span>
+                        <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider mr-1">Periode Rekap:</span>
                         @foreach([
                             'harian' => 'Harian (Hari Ini)',
                             'mingguan' => 'Mingguan (Minggu Ini)',
@@ -141,102 +141,97 @@
                 </form>
                 @endif
 
-                {{-- 4 Metric Cards Required by Business Rules --}}
+                {{-- 4 Kartu Rekap Shift (hanya aktivitas kasir, tanpa omzet venue) --}}
                 <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 
-                    {{-- 1. Gross Revenue --}}
+                    {{-- 1. Check-In Diproses --}}
                     <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col justify-between shadow-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Gross Transaction</span>
+                            <span class="text-xs font-bold text-on-surface-variant uppercase tracking-wider">Check-In Diproses</span>
                             <div class="w-8 h-8 rounded-lg bg-blue-50 text-blue-600 flex items-center justify-center">
-                                <span class="material-symbols-outlined text-[18px]">analytics</span>
+                                <span class="material-symbols-outlined text-[18px]">how_to_reg</span>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-on-surface">Rp {{ number_format($grossRevenue, 0, ',', '.') }}</p>
-                            <p class="text-[11px] text-on-surface-variant mt-1">Total nilai sewa transaksi aktif</p>
+                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-on-surface">{{ number_format($checkInCount, 0, ',', '.') }} <span class="text-sm font-semibold text-on-surface-variant">booking</span></p>
+                            <p class="text-[11px] text-on-surface-variant mt-1">Tiket yang Anda validasi pada periode ini</p>
                         </div>
                     </div>
 
-                    {{-- 2. Uang Masuk dari DP --}}
+                    {{-- 2. Transaksi Kas --}}
                     <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col justify-between shadow-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-indigo-700 uppercase tracking-wider">Uang Masuk DP</span>
+                            <span class="text-xs font-bold text-indigo-700 uppercase tracking-wider">Transaksi Kas</span>
                             <div class="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-700 flex items-center justify-center">
-                                <span class="material-symbols-outlined text-[18px]">account_balance_wallet</span>
+                                <span class="material-symbols-outlined text-[18px]">receipt_long</span>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-indigo-900">Rp {{ number_format($dpIncome, 0, ',', '.') }}</p>
-                            <p class="text-[11px] text-indigo-600 mt-1">Uang muka sewa terverifikasi</p>
+                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-indigo-900">{{ number_format($shiftPaymentCount, 0, ',', '.') }} <span class="text-sm font-semibold text-indigo-600">transaksi</span></p>
+                            <p class="text-[11px] text-indigo-600 mt-1">Pembayaran yang Anda verifikasi / proses</p>
                         </div>
                     </div>
 
-                    {{-- 3. Uang Masuk dari Pelunasan --}}
+                    {{-- 3. Kas Tunai --}}
                     <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col justify-between shadow-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Uang Pelunasan</span>
+                            <span class="text-xs font-bold text-emerald-700 uppercase tracking-wider">Kas Tunai</span>
                             <div class="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-700 flex items-center justify-center">
-                                <span class="material-symbols-outlined text-[18px]">point_of_sale</span>
+                                <span class="material-symbols-outlined text-[18px]">payments</span>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-emerald-900">Rp {{ number_format($settlementIncome, 0, ',', '.') }}</p>
-                            <p class="text-[11px] text-emerald-600 mt-1">Pelunasan on-site oleh kasir</p>
+                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-emerald-900">Rp {{ number_format($cashCollected, 0, ',', '.') }}</p>
+                            <p class="text-[11px] text-emerald-600 mt-1">Uang tunai yang harus disetor</p>
                         </div>
                     </div>
 
-                    {{-- 4. Sisa Tagihan (Piutang) --}}
+                    {{-- 4. Kas Non-Tunai --}}
                     <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col justify-between shadow-xs">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">Sisa Tagihan (Piutang)</span>
+                            <span class="text-xs font-bold text-amber-700 uppercase tracking-wider">Kas Non-Tunai</span>
                             <div class="w-8 h-8 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-                                <span class="material-symbols-outlined text-[18px]">pending_actions</span>
+                                <span class="material-symbols-outlined text-[18px]">credit_card</span>
                             </div>
                         </div>
                         <div class="mt-4">
-                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-amber-900">Rp {{ number_format($receivables, 0, ',', '.') }}</p>
-                            <p class="text-[11px] text-amber-700 mt-1">Sisa yang wajib dilunasi saat check-in</p>
+                            <p class="font-headline text-xl lg:text-2xl font-extrabold text-amber-900">Rp {{ number_format($cashlessCollected, 0, ',', '.') }}</p>
+                            <p class="text-[11px] text-amber-700 mt-1">QRIS / transfer / VA terverifikasi</p>
                         </div>
                     </div>
 
                 </div>
 
-                {{-- Banner Total Kas Riil Masuk --}}
+                {{-- Banner Total Kas Diterima Shift --}}
                 <div class="bg-gradient-to-r from-pitch-deep to-pitch-emerald text-white rounded-2xl p-6 flex flex-wrap items-center justify-between gap-4 shadow-sm">
                     <div>
-                        <span class="text-xs font-bold uppercase tracking-wider text-pitch-light">Akumulasi Kas Bersih Masuk (Total Cash In)</span>
-                        <h2 class="font-headline text-2xl lg:text-3xl font-extrabold mt-1">Rp {{ number_format($totalCashIn, 0, ',', '.') }}</h2>
-                        <p class="text-xs text-surface-container-highest mt-1">Total riil uang tunai / transfer yang telah masuk ke kas venue (DP + Pelunasan + Full Payment)</p>
+                        <span class="text-xs font-bold uppercase tracking-wider text-pitch-light">Total Kas Diterima Shift</span>
+                        <h2 class="font-headline text-2xl lg:text-3xl font-extrabold mt-1">Rp {{ number_format($totalCollected, 0, ',', '.') }}</h2>
+                        <p class="text-xs text-surface-container-highest mt-1">Akumulasi uang yang Anda terima &amp; proses pada periode ini (DP / Full Payment + Pelunasan On-Site)</p>
                     </div>
                     <div class="flex items-center gap-4 text-xs font-medium bg-white/10 px-4 py-3 rounded-xl backdrop-blur-xs">
                         <div>
-                            <span class="block opacity-80 text-[10px]">DP Masuk</span>
-                            <span class="font-bold">Rp {{ number_format($dpIncome, 0, ',', '.') }}</span>
+                            <span class="block opacity-80 text-[10px]">DP / Full Payment</span>
+                            <span class="font-bold">Rp {{ number_format($downPaymentCollected, 0, ',', '.') }}</span>
                         </div>
                         <div class="w-px h-8 bg-white/20"></div>
                         <div>
-                            <span class="block opacity-80 text-[10px]">Pelunasan Kasir</span>
-                            <span class="font-bold">Rp {{ number_format($settlementIncome, 0, ',', '.') }}</span>
-                        </div>
-                        <div class="w-px h-8 bg-white/20"></div>
-                        <div>
-                            <span class="block opacity-80 text-[10px]">Lunas Penuh</span>
-                            <span class="font-bold">Rp {{ number_format($fullPaymentIncome, 0, ',', '.') }}</span>
+                            <span class="block opacity-80 text-[10px]">Pelunasan On-Site</span>
+                            <span class="font-bold">Rp {{ number_format($settlementCollected, 0, ',', '.') }}</span>
                         </div>
                     </div>
                 </div>
 
-                {{-- Table Rincian Transaksi --}}
+                {{-- Tabel Rekap Transaksi Kas Shift --}}
                 <div class="bg-surface-white rounded-2xl border border-surface-container-high shadow-xs">
                     <div class="p-5 border-b border-surface-container-high flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h3 class="font-headline text-base font-bold text-on-surface">Rincian Transaksi Keuangan</h3>
-                            <p class="text-xs text-on-surface-variant">Daftar booking pada {{ $periodLabel }}</p>
+                            <h3 class="font-headline text-base font-bold text-on-surface">Rekap Transaksi Kas Shift</h3>
+                            <p class="text-xs text-on-surface-variant">Daftar pembayaran yang Anda tangani pada {{ $periodLabel }}</p>
                         </div>
                         <div class="flex items-center gap-2.5">
                             <span class="text-xs font-semibold text-pitch-deep bg-pitch-surface px-3 py-1 rounded-full border border-pitch-light/30">
-                                {{ $reportBookings->total() }} Transaksi
+                                {{ $shiftPayments->total() }} Transaksi
                             </span>
                             <x-export-dropdown
                                 :csv-url="route('operator.laporan.export', ['period' => $period, 'venue_id' => $venue->id, 'start_date' => request('start_date', $startDate->toDateString()), 'end_date' => request('end_date', $endDate->toDateString()), 'format' => 'csv'])"
@@ -246,73 +241,74 @@
                     </div>
 
                     <div class="overflow-x-auto">
-                        <table class="w-full min-w-[980px] text-left text-xs sm:text-sm border-collapse">
+                        <table class="w-full min-w-[900px] text-left text-xs sm:text-sm border-collapse">
                             <thead>
                                 <tr class="bg-slate-50 text-slate-500 font-bold border-b border-slate-200 text-[11px] uppercase tracking-wider">
-                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Kode & Waktu</th>
-                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Penyewa</th>
-                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Lapangan</th>
-                                    <th class="text-right px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Total Gross</th>
-                                    <th class="text-right px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">DP Masuk</th>
-                                    <th class="text-right px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Pelunasan</th>
-                                    <th class="text-right px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Sisa Piutang</th>
-                                    <th class="text-center px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Status & Kasir</th>
+                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Waktu</th>
+                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Kode &amp; Penyewa</th>
+                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Lapangan &amp; Jadwal</th>
+                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Jenis</th>
+                                    <th class="text-left px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Metode</th>
+                                    <th class="text-right px-5 py-3 text-on-surface-variant font-semibold text-xs uppercase tracking-wider whitespace-nowrap">Nominal</th>
                                 </tr>
                             </thead>
                             <tbody class="divide-y divide-slate-100">
-                                @forelse($reportBookings as $b)
+                                @forelse($shiftPayments as $payment)
                                 @php
-                                    $courtName = $b->items->first()?->court?->name ?? 'Lapangan';
-                                    $settlementPay = $b->payments->firstWhere('payment_type', 'settlement');
+                                    $booking = $payment->booking;
+                                    $firstItem = $booking?->items->first();
+                                    $scheduleDate = $firstItem?->booking_date
+                                        ? \Carbon\Carbon::parse($firstItem->booking_date)->translatedFormat('d M Y')
+                                        : '-';
+                                    $scheduleTimes = $booking?->items
+                                        ->pluck('start_time')
+                                        ->map(fn ($time) => $time ? substr($time, 0, 5) : '')
+                                        ->filter()
+                                        ->join(', ');
+                                    $typeLabel = match ($payment->payment_type) {
+                                        'dp' => 'DP (Uang Muka)',
+                                        'full' => 'Full Payment',
+                                        'settlement' => 'Pelunasan On-Site',
+                                        default => ucfirst((string) $payment->payment_type),
+                                    };
+                                    $typeClass = match ($payment->payment_type) {
+                                        'dp' => 'bg-amber-50 text-amber-800 border-amber-200',
+                                        'settlement' => 'bg-indigo-50 text-indigo-800 border-indigo-200',
+                                        default => 'bg-pitch-surface text-pitch-deep border-pitch-light/30',
+                                    };
                                 @endphp
                                 <tr class="hover:bg-surface-container-low/50 transition-colors">
                                     <td class="px-5 py-3.5 whitespace-nowrap">
-                                        <span class="font-mono text-xs font-bold text-pitch-deep">{{ $b->booking_code }}</span>
-                                        <span class="block text-[10px] text-on-surface-variant">{{ $b->created_at->format('d/m/Y H:i') }}</span>
+                                        <span class="font-semibold text-on-surface">{{ $payment->verified_at?->format('d/m/Y') ?? '-' }}</span>
+                                        <span class="block text-[10px] text-on-surface-variant">{{ $payment->verified_at?->format('H:i') ?? '-' }} WIB</span>
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap">
-                                        <p class="font-semibold text-on-surface">{{ $b->customer_name }}</p>
-                                        <p class="text-xs text-on-surface-variant">{{ $b->customer_phone }}</p>
+                                        <span class="font-mono text-xs font-bold text-pitch-deep">{{ $booking?->booking_code ?? '-' }}</span>
+                                        <p class="font-semibold text-on-surface mt-0.5">{{ $booking?->customer_name ?? '-' }}</p>
+                                        <p class="text-xs text-on-surface-variant">{{ $booking?->customer_phone ?? '-' }}</p>
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap">
-                                        <p class="font-medium text-on-surface">{{ $courtName }}</p>
-                                        <p class="text-[10px] text-on-surface-variant">{{ $b->booking_date }}</p>
+                                        <p class="font-medium text-on-surface">{{ $firstItem?->court?->name ?? 'Lapangan' }}</p>
+                                        <p class="text-[10px] text-on-surface-variant">
+                                            {{ $scheduleDate }}@if($scheduleTimes !== '') &middot; {{ $scheduleTimes }} WIB @endif
+                                        </p>
+                                    </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap">
+                                        <span class="inline-block text-[11px] font-bold px-2 py-0.5 rounded-full border {{ $typeClass }}">
+                                            {{ $typeLabel }}
+                                        </span>
+                                    </td>
+                                    <td class="px-5 py-3.5 whitespace-nowrap text-on-surface-variant">
+                                        {{ $payment->payment_method?->label() ?? '-' }}
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap text-right font-bold text-on-surface">
-                                        Rp {{ number_format($b->total_amount, 0, ',', '.') }}
-                                    </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-right font-semibold text-indigo-700">
-                                        {{ $b->isDp() ? 'Rp ' . number_format($b->dp_amount, 0, ',', '.') : '-' }}
-                                    </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-right font-semibold text-emerald-700">
-                                        {{ $settlementPay ? 'Rp ' . number_format($settlementPay->amount, 0, ',', '.') : '-' }}
-                                    </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-right font-bold {{ $b->remaining_amount > 0 ? 'text-amber-700' : 'text-on-surface-variant' }}">
-                                        {{ $b->remaining_amount > 0 ? 'Rp ' . number_format($b->remaining_amount, 0, ',', '.') : 'Lunas' }}
-                                    </td>
-                                    <td class="px-5 py-3.5 whitespace-nowrap text-center">
-                                        @if($b->status->value === 'dp_paid')
-                                            <span class="inline-block bg-amber-50 text-amber-800 text-[11px] font-bold px-2 py-0.5 rounded-full border border-amber-200">
-                                                DP Terbayar
-                                            </span>
-                                        @elseif(in_array($b->status->value, ['confirmed', 'paid_in_full']))
-                                            <span class="inline-block bg-pitch-surface text-pitch-deep text-[11px] font-bold px-2 py-0.5 rounded-full border border-pitch-light/30">
-                                                Lunas
-                                            </span>
-                                            @if($b->settledBy)
-                                                <p class="text-[10px] text-on-surface-variant mt-0.5">Kasir: {{ $b->settledBy->name }}</p>
-                                            @endif
-                                        @else
-                                            <span class="inline-block bg-surface-container-low text-on-surface-variant text-[11px] font-semibold px-2 py-0.5 rounded-full">
-                                                {{ $b->status->label() }}
-                                            </span>
-                                        @endif
+                                        Rp {{ number_format($payment->amount, 0, ',', '.') }}
                                     </td>
                                 </tr>
                                 @empty
                                 <tr>
-                                    <td colspan="8" class="px-5 py-8 text-center text-xs text-on-surface-variant">
-                                        Belum ada transaksi tercatat pada periode ini.
+                                    <td colspan="6" class="px-5 py-8 text-center text-xs text-on-surface-variant">
+                                        Belum ada transaksi kas yang Anda proses pada periode ini.
                                     </td>
                                 </tr>
                                 @endforelse
@@ -322,9 +318,9 @@
 
                     {{-- Pagination --}}
                     <div class="p-4 border-t border-surface-container-high flex items-center justify-between flex-wrap gap-4">
-                        <span class="text-xs text-on-surface-variant">Menampilkan {{ $reportBookings->firstItem() ?? 0 }} - {{ $reportBookings->lastItem() ?? 0 }} dari {{ $reportBookings->total() }} transaksi</span>
+                        <span class="text-xs text-on-surface-variant">Menampilkan {{ $shiftPayments->firstItem() ?? 0 }} - {{ $shiftPayments->lastItem() ?? 0 }} dari {{ $shiftPayments->total() }} transaksi</span>
                         <div>
-                            {{ $reportBookings->links() }}
+                            {{ $shiftPayments->links() }}
                         </div>
                     </div>
                 </div>
