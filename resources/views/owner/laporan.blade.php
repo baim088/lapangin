@@ -315,7 +315,7 @@
                                     <td class="px-5 py-3.5 whitespace-nowrap">
                                         <div class="font-bold text-pitch-emerald">Rp {{ number_format($b->paid_amount, 0, ',', '.') }}</div>
                                         <div class="text-[10px] text-on-surface-variant uppercase font-medium">
-                                            {{ $b->payment_scheme === 'dp' ? 'Skema DP' : 'Full Payment' }}
+                                            {{ $b->isDp() ? 'Skema DP' : 'Full Payment' }}
                                         </div>
                                     </td>
                                     <td class="px-5 py-3.5 whitespace-nowrap">

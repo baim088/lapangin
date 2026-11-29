@@ -193,7 +193,7 @@
                                     <td class="px-5 py-3.5 whitespace-nowrap">
                                         <div class="font-extrabold text-on-surface">Rp {{ number_format($b->total_amount, 0, ',', '.') }}</div>
                                         <div class="text-[10px] font-bold text-action-orange uppercase">
-                                            {{ $b->payment_scheme === 'dp' ? 'Skema DP' : 'Full Payment' }}
+                                            {{ $b->isDp() ? 'Skema DP' : 'Full Payment' }}
                                         </div>
                                         @if($b->status->value === 'dp_paid')
                                         <div class="text-[10px] text-court-blocked font-semibold mt-0.5">
