@@ -243,10 +243,17 @@ class ReportExportService
     ): Response {
         $entries = $payments->map(fn (Payment $payment) => $this->formatShiftPaymentRow($payment))->all();
 
+        $logoDataUri = null;
+        $logoPath = public_path('images/logo.png');
+        if (is_file($logoPath)) {
+            $logoDataUri = 'data:image/png;base64,'.base64_encode((string) file_get_contents($logoPath));
+        }
+
         $pdf = Pdf::loadView('exports.shift-recap-pdf', [
             'meta' => $meta,
             'summary' => $summary,
             'entries' => $entries,
+            'logoDataUri' => $logoDataUri,
         ])->setPaper('a4', 'portrait');
 
         return $pdf->download($filename);

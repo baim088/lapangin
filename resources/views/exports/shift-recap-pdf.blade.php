@@ -4,86 +4,247 @@
     <meta charset="utf-8">
     <title>{{ $meta['title'] ?? 'Rekap Shift Kasir' }}</title>
     <style>
+        @font-face {
+            font-family: 'Poppins';
+            font-style: normal;
+            font-weight: 400;
+            src: url('{{ str_replace('\\', '/', resource_path('fonts/Poppins-Regular.ttf')) }}') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Poppins';
+            font-style: normal;
+            font-weight: 600;
+            src: url('{{ str_replace('\\', '/', resource_path('fonts/Poppins-SemiBold.ttf')) }}') format('truetype');
+        }
+
+        @font-face {
+            font-family: 'Poppins';
+            font-style: normal;
+            font-weight: 700;
+            src: url('{{ str_replace('\\', '/', resource_path('fonts/Poppins-Bold.ttf')) }}') format('truetype');
+        }
+
         @page {
-            margin: 18mm 16mm 18mm 16mm;
+            size: A4 portrait;
+            margin: 3.1cm 1.6cm 2.1cm 1.6cm;
         }
 
         body {
-            font-family: 'DejaVu Sans', sans-serif;
-            font-size: 9.5px;
-            line-height: 1.45;
-            color: #111827;
+            font-family: Helvetica, 'DejaVu Sans', sans-serif;
+            font-size: 8.5pt;
+            line-height: 1.4;
+            color: #222222;
             margin: 0;
             padding: 0;
         }
 
-        .doc-header {
-            border-bottom: 1.5px solid #111827;
-            padding-bottom: 8px;
-            margin-bottom: 12px;
+        /* ===== FIXED KOP SURAT (EVERY PAGE) ===== */
+        .page-header {
+            position: fixed;
+            top: -2.75cm;
+            left: -1.6cm;
+            right: -1.6cm;
+            height: 2.35cm;
+            padding: 0.25cm 1.6cm 0 1.6cm;
         }
 
-        .brand {
-            font-size: 11px;
+        .kop-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .kop-logo-cell {
+            width: 34%;
+            vertical-align: middle;
+            padding-right: 12px;
+        }
+
+        .kop-logo {
+            height: 44px;
+            width: auto;
+        }
+
+        .kop-brand-fallback {
+            font-size: 18pt;
             font-weight: bold;
-            letter-spacing: 0.8px;
-            text-transform: uppercase;
-            color: #0f2444;
+            color: #087B50;
+            letter-spacing: 0.5px;
+        }
+
+        .kop-info-cell {
+            width: 66%;
+            vertical-align: middle;
+            border-left: 1.5px solid #087B50;
+            padding-left: 12px;
+            font-size: 7.5pt;
+            line-height: 1.38;
+            color: #222222;
+        }
+
+        .kop-tagline {
+            font-family: 'Poppins', sans-serif;
+            font-size: 8.5pt;
+            font-weight: 700;
+            color: #087B50;
+            margin-bottom: 2px;
+        }
+
+        .kop-bars {
+            margin-top: 7px;
+        }
+
+        .bar-green {
+            height: 4px;
+            background-color: #087B50;
+        }
+
+        .bar-orange {
+            height: 1.5px;
+            background-color: #F47716;
+            margin-top: 2px;
+        }
+
+        /* ===== FIXED FOOTER (EVERY PAGE) ===== */
+        .page-footer {
+            position: fixed;
+            bottom: -1.75cm;
+            left: -1.6cm;
+            right: -1.6cm;
+            height: 1.35cm;
+            padding: 0 1.6cm;
+        }
+
+        .footer-meta {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 5px;
+            font-size: 7.5pt;
+            color: #555555;
+        }
+
+        .footer-page::after {
+            content: "Halaman " counter(page);
+        }
+
+        /* ===== DOCUMENT TITLE & META ===== */
+        .doc-title-wrap {
+            margin-bottom: 10px;
         }
 
         .doc-title {
-            font-size: 15px;
-            font-weight: bold;
+            font-family: 'Poppins', sans-serif;
+            font-size: 14pt;
+            font-weight: 700;
+            color: #101F35;
             text-transform: uppercase;
-            margin: 3px 0 2px 0;
-            color: #111827;
+            letter-spacing: 0.4px;
+            margin: 0 0 2px 0;
         }
 
         .doc-subtitle {
-            font-size: 9px;
-            color: #4b5563;
+            font-family: 'Poppins', sans-serif;
+            font-size: 8.5pt;
+            color: #087B50;
+            font-weight: 600;
             margin: 0;
         }
 
-        .section-title {
-            font-size: 10px;
+        .meta-box {
+            width: 100%;
+            border-collapse: collapse;
+            background-color: #F3F5F4;
+            border-left: 3px solid #087B50;
+            margin-bottom: 10px;
+        }
+
+        .meta-box td {
+            padding: 3.5px 7px;
+            font-size: 7.8pt;
+            vertical-align: top;
+        }
+
+        .meta-key {
+            font-weight: bold;
+            color: #101F35;
+            white-space: nowrap;
+            width: 12%;
+        }
+
+        .meta-val-left {
+            color: #222222;
+            width: 31%;
+        }
+
+        .meta-key-right {
+            font-weight: bold;
+            color: #101F35;
+            white-space: nowrap;
+            width: 13%;
+        }
+
+        .meta-val-right {
+            color: #222222;
+            width: 44%;
+        }
+
+        /* ===== FINANCIAL SUMMARY STRIP ===== */
+        .summary-table {
+            width: 100%;
+            border-collapse: collapse;
+            margin-bottom: 12px;
+        }
+
+        .summary-table td {
+            border: 1px solid #d7dedb;
+            background-color: #F3F5F4;
+            padding: 6px 8px;
+            vertical-align: top;
+        }
+
+        .sum-label {
+            font-size: 7pt;
             font-weight: bold;
             text-transform: uppercase;
-            letter-spacing: 0.4px;
-            color: #0f2444;
-            border-bottom: 1px solid #d1d5db;
-            padding-bottom: 3px;
-            margin: 12px 0 6px 0;
+            color: #555555;
+            margin-bottom: 2px;
         }
 
-        .meta-line {
-            margin: 1.5px 0;
-            font-size: 9px;
+        .sum-value {
+            font-family: 'Poppins', sans-serif;
+            font-size: 9.5pt;
+            font-weight: 700;
+            color: #101F35;
         }
 
-        .meta-label {
-            display: inline-block;
-            width: 115px;
-            font-weight: bold;
-            color: #374151;
+        .sum-value.green {
+            color: #087B50;
         }
 
-        .summary-box {
-            border: 1px solid #d1d5db;
-            padding: 8px 10px;
-            margin-top: 6px;
-            background-color: #f9fafb;
+        .sum-value.orange {
+            color: #F47716;
         }
 
-        .summary-line {
-            margin: 2px 0;
-            font-size: 9px;
+        .sum-note {
+            font-size: 7pt;
+            color: #555555;
+            margin-top: 2px;
+        }
+
+        /* ===== DATA TABLE ===== */
+        .section-heading {
+            font-family: 'Poppins', sans-serif;
+            font-size: 9.5pt;
+            font-weight: 700;
+            color: #101F35;
+            text-transform: uppercase;
+            letter-spacing: 0.3px;
+            margin: 0 0 5px 0;
         }
 
         .data-table {
             width: 100%;
             border-collapse: collapse;
-            margin-top: 4px;
         }
 
         .data-table thead {
@@ -91,133 +252,193 @@
         }
 
         .data-table th {
-            background-color: #0f2444;
+            font-family: 'Poppins', sans-serif;
+            background-color: #087B50;
             color: #ffffff;
-            font-size: 8px;
-            font-weight: bold;
+            font-size: 7.8pt;
+            font-weight: 700;
             text-transform: uppercase;
             letter-spacing: 0.25px;
-            padding: 5px 6px;
-            border: 1px solid #0b1a30;
-            text-align: left;
+            padding: 6px 6px;
+            border: 1px solid #076a44;
+            text-align: center;
+            vertical-align: middle;
         }
 
-        .data-table td {
-            padding: 4.5px 6px;
-            border: 1px solid #d1d5db;
-            font-size: 8.2px;
-            vertical-align: top;
-        }
-
-        .data-table tbody tr:nth-child(even) {
-            background-color: #f9fafb;
-        }
-
-        .data-table .right {
+        .data-table td.right {
             text-align: right;
         }
 
-        .data-table .center {
+        .data-table td.center {
             text-align: center;
+        }
+
+        .data-table tbody tr {
+            page-break-inside: avoid;
+        }
+
+        .data-table tbody tr.row-even {
+            background-color: #ffffff;
+        }
+
+        .data-table tbody tr.row-odd {
+            background-color: #F3F5F4;
+        }
+
+        .data-table td {
+            padding: 5.5px 6px;
+            border: 1px solid #dce2df;
+            font-size: 8pt;
+            vertical-align: top;
+            color: #222222;
         }
 
         .code-mono {
             font-family: 'DejaVu Sans Mono', monospace;
             font-weight: bold;
-            color: #0f2444;
-            font-size: 8px;
+            color: #101F35;
+            font-size: 7.8pt;
         }
 
         .sub-text {
-            font-size: 7.4px;
-            color: #6b7280;
+            font-size: 7.2pt;
+            color: #555555;
+        }
+
+        .status-text {
+            font-weight: bold;
+            color: #101F35;
         }
 
         .empty-row {
-            padding: 16px 0;
-            font-style: italic;
-            color: #6b7280;
             text-align: center;
-        }
-
-        .doc-footer {
-            margin-top: 14px;
-            padding-top: 6px;
-            border-top: 1px solid #d1d5db;
-            font-size: 8px;
-            color: #6b7280;
+            padding: 16px;
+            color: #666666;
+            font-style: italic;
         }
     </style>
 </head>
 <body>
-    <div class="doc-header">
-        <div class="brand">LapangIn — Platform Reservasi Venue Olahraga</div>
-        <div class="doc-title">{{ $meta['title'] ?? 'Rekap Shift Kasir' }}</div>
+    {{-- KOP SURAT HEADER --}}
+    <div class="page-header">
+        <table class="kop-table">
+            <tr>
+                <td class="kop-logo-cell">
+                    @if(!empty($logoDataUri))
+                        <img src="{{ $logoDataUri }}" alt="LapangIn" class="kop-logo">
+                    @else
+                        <div class="kop-brand-fallback">Lapangin</div>
+                    @endif
+                </td>
+                <td class="kop-info-cell">
+                    <div class="kop-tagline">Smart Sports Venue Booking &amp; Management Platform</div>
+                    <div>Gedung Menara Sudirman Lt. 12, Jl. Jend. Sudirman Kav. 60, Jakarta Selatan 12190</div>
+                    <div>Telp: (021) 2345-6789 &nbsp;|&nbsp; WhatsApp: +62 123-4567-8910</div>
+                    <div>Email: halo@lapangin.id &nbsp;|&nbsp; Website: www.lapangin.id</div>
+                </td>
+            </tr>
+        </table>
+        <div class="kop-bars">
+            <div class="bar-green"></div>
+            <div class="bar-orange"></div>
+        </div>
+    </div>
+
+    {{-- FOOTER --}}
+    <div class="page-footer">
+        <table class="footer-meta">
+            <tr>
+                <td>LapangIn — Dokumen Laporan Resmi Sistem</td>
+                <td style="text-align: right;"><span class="footer-page"></span></td>
+            </tr>
+        </table>
+        <div class="bar-green"></div>
+        <div class="bar-orange"></div>
+    </div>
+
+    {{-- JUDUL LAPORAN --}}
+    <div class="doc-title-wrap">
+        <h1 class="doc-title">{{ $meta['title'] ?? 'Rekap Shift Kasir' }}</h1>
         @if(!empty($meta['subtitle']))
             <p class="doc-subtitle">{{ $meta['subtitle'] }}</p>
         @endif
     </div>
 
-    <div class="section-title">Informasi Dokumen</div>
-    <div class="meta-line"><span class="meta-label">Cakupan Venue</span>: {{ $meta['scope'] ?? '-' }}</div>
-    <div class="meta-line"><span class="meta-label">Periode / Filter</span>: {{ $meta['filter'] ?? 'Semua Data' }}</div>
-    <div class="meta-line"><span class="meta-label">Dicetak Oleh</span>: {{ $meta['printed_by'] ?? '-' }}</div>
-    <div class="meta-line"><span class="meta-label">Waktu Cetak</span>: {{ $meta['printed_at'] ?? now()->format('d M Y H:i') }} WIB</div>
-    <div class="meta-line"><span class="meta-label">Jumlah Data</span>: {{ count($entries) }} transaksi kas</div>
+    {{-- METADATA DOKUMEN --}}
+    <table class="meta-box">
+        <tr>
+            <td class="meta-key">Cakupan Venue</td>
+            <td class="meta-val-left">: {{ $meta['scope'] ?? '-' }}</td>
+            <td class="meta-key-right">Dicetak Oleh</td>
+            <td class="meta-val-right">: {{ $meta['printed_by'] ?? '-' }}</td>
+        </tr>
+        <tr>
+            <td class="meta-key">Periode / Filter</td>
+            <td class="meta-val-left">: {{ $meta['filter'] ?? 'Semua Data' }}</td>
+            <td class="meta-key-right">Waktu Cetak</td>
+            <td class="meta-val-right">: {{ $meta['printed_at'] ?? now()->format('d M Y H:i') }} WIB</td>
+        </tr>
+    </table>
 
+    {{-- RINGKASAN SHIFT --}}
     @if(!empty($summary))
-        <div class="section-title">Ringkasan Shift</div>
-        <div class="summary-box">
-            @foreach($summary as $label => $value)
-                <div class="summary-line">
-                    <span class="meta-label">{{ $label }}</span>: {{ $value }}
-                </div>
-            @endforeach
-        </div>
+        <table class="summary-table">
+            <tr>
+                @foreach($summary as $label => $value)
+                    @php
+                        $isCash = str_contains(strtolower($label), 'kas');
+                        $isCheckIn = str_contains(strtolower($label), 'check-in');
+                    @endphp
+                    <td style="width: {{ round(100 / max(1, count($summary)), 2) }}%;">
+                        <div class="sum-label">{{ $label }}</div>
+                        <div class="sum-value {{ $isCash ? 'green' : ($isCheckIn ? 'orange' : '') }}">{{ $value }}</div>
+                    </td>
+                @endforeach
+            </tr>
+        </table>
     @endif
 
-    <div class="section-title">Rincian Transaksi Kas Shift</div>
-
+    {{-- TABEL RINCIAN TRANSAKSI KAS --}}
+    <div class="section-heading">Rincian Transaksi Kas ({{ count($entries) }} Data)</div>
     <table class="data-table">
         <thead>
             <tr>
-                <th class="center" style="width: 4%;">No</th>
+                <th class="center" style="width: 5%;">No</th>
                 <th style="width: 13%;">Waktu</th>
-                <th style="width: 20%;">Kode &amp; Penyewa</th>
-                <th style="width: 24%;">Lapangan &amp; Jadwal</th>
-                <th style="width: 16%;">Jenis Transaksi</th>
-                <th style="width: 14%;">Metode</th>
-                <th class="right" style="width: 9%;">Nominal</th>
+                <th style="width: 22%;">Kode &amp; Penyewa</th>
+                <th style="width: 27%;">Lapangan &amp; Jadwal</th>
+                <th style="width: 18%;">Jenis &amp; Metode</th>
+                <th class="right" style="width: 15%;">Nominal</th>
             </tr>
         </thead>
         <tbody>
             @forelse($entries as $index => $item)
-                <tr>
+                <tr class="{{ $index % 2 === 0 ? 'row-even' : 'row-odd' }}">
                     <td class="center">{{ $index + 1 }}</td>
                     <td>{{ $item['time'] }}</td>
                     <td>
                         <div class="code-mono">{{ $item['booking_code'] }}</div>
-                        <div>{{ $item['customer_name'] }}</div>
+                        <div><strong>{{ $item['customer_name'] }}</strong></div>
                         <div class="sub-text">{{ $item['customer_phone'] }}</div>
                     </td>
                     <td>
                         <div>{{ $item['court'] }}</div>
                         <div class="sub-text">{{ $item['schedule'] }}</div>
                     </td>
-                    <td>{{ $item['type'] }}</td>
-                    <td>{{ $item['method'] }}</td>
-                    <td class="right">Rp {{ number_format($item['amount'], 0, ',', '.') }}</td>
+                    <td>
+                        <div class="status-text">{{ $item['type'] }}</div>
+                        <div class="sub-text">Metode: {{ $item['method'] }}</div>
+                    </td>
+                    <td class="right">
+                        <strong>Rp {{ number_format($item['amount'], 0, ',', '.') }}</strong>
+                    </td>
                 </tr>
             @empty
                 <tr>
-                    <td colspan="7" class="empty-row">Belum ada transaksi kas yang diproses pada periode ini.</td>
+                    <td colspan="6" class="empty-row">Belum ada transaksi kas yang diproses pada periode ini.</td>
                 </tr>
             @endforelse
         </tbody>
     </table>
-
-    <div class="doc-footer">
-        Dokumen rekap shift ini hanya memuat transaksi kas yang ditangani oleh kasir terkait. Laporan dihasilkan otomatis oleh sistem LapangIn pada {{ $meta['printed_at'] ?? now()->format('d M Y H:i') }} WIB.
-    </div>
 </body>
 </html>

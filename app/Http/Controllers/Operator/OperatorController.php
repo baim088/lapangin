@@ -603,11 +603,11 @@ class OperatorController extends Controller
             ->sum('amount');
 
         $summary = [
-            'Jumlah Transaksi Kas' => $payments->count().' transaksi',
-            'Total Kas Diterima' => 'Rp '.number_format($totalCollected, 0, ',', '.'),
+            'Transaksi Kas' => $payments->count().' transaksi',
+            'Total Kas Masuk' => 'Rp '.number_format($totalCollected, 0, ',', '.'),
             'Kas Tunai' => 'Rp '.number_format($cashCollected, 0, ',', '.'),
             'Kas Non-Tunai' => 'Rp '.number_format($totalCollected - $cashCollected, 0, ',', '.'),
-            'Total Check-In' => $checkInQuery->count().' booking',
+            'Check-In' => $checkInQuery->count().' booking',
         ];
 
         $timestamp = now()->format('Ymd-His');

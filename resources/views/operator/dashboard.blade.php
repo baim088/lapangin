@@ -36,7 +36,7 @@
                             ['dashboard', 'Dashboard', route('operator.dashboard'), true],
                             ['calendar_month', 'Kelola Jadwal', route('operator.jadwal'), false],
                             ['receipt_long', 'Daftar Booking', route('operator.booking'), false],
-                            ['bar_chart', 'Laporan Keuangan', route('operator.laporan'), false],
+                            ['bar_chart', 'Rekap Shift', route('operator.laporan'), false],
                         ];
                     @endphp
                     @foreach($navItems as $item)
