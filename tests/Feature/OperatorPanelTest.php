@@ -109,9 +109,58 @@ class OperatorPanelTest extends TestCase
 
         $response->assertOk();
         $response->assertViewHas('todayBookingsCount', 1);
-        $response->assertViewHas('todayRevenue', 240000);
+        $response->assertViewHas('todayCollected', 240000);
+        $response->assertViewHas('todayCollectedCount', 1);
         $response->assertSee('Lapangan Futsal 1');
         $response->assertSee('Penyewa Hari Ini');
+    }
+
+    public function test_operator_dashboard_only_shows_own_shift_cash(): void
+    {
+        Carbon::setTestNow('2026-11-09 07:00:00');
+
+        $sameVenueOperator = User::factory()->create([
+            'role' => UserRole::Operator,
+            'venue_id' => $this->venue->id,
+        ]);
+
+        $service = app(BookingService::class);
+
+        $ownBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::today()->toDateString(),
+            startTimes: ['09:00'],
+            paymentMethod: PaymentMethod::Cash,
+            customerData: ['name' => 'Kas Shift Sendiri', 'phone' => '081200005555']
+        );
+        $service->confirmByOperator($ownBooking, $this->operator);
+
+        $otherBooking = $service->createPending(
+            user: $this->customer,
+            court: $this->court,
+            bookingDate: Carbon::today()->toDateString(),
+            startTimes: ['10:00'],
+            paymentMethod: PaymentMethod::Cash,
+            customerData: ['name' => 'Kas Shift Lain', 'phone' => '081200006666']
+        );
+        $service->confirmByOperator($otherBooking, $sameVenueOperator);
+
+        $response = $this->actingAs($this->operator)->get(route('operator.dashboard'));
+
+        $response->assertOk();
+        $response->assertViewHas('todayCollected', 120000);
+        $response->assertViewHas('todayCollectedCount', 1);
+        $response->assertViewHas('weeklyCollectedTotal', 120000);
+
+        $weeklyCollected = $response->viewData('weeklyCollected');
+        $this->assertSame(120000, collect($weeklyCollected)->sum('amount'));
+
+        // Venue-wide revenue is owner-only and must never reach the operator dashboard.
+        $response->assertViewMissing('todayRevenue');
+        $response->assertViewMissing('weeklyRevenue');
+        $response->assertDontSee('Pendapatan Hari Ini');
+        $response->assertDontSee('Pendapatan 7 Hari');
     }
 
     public function test_operator_can_confirm_pending_booking(): void

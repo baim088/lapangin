@@ -78,7 +78,8 @@ class OperatorController extends Controller
      */
     public function dashboard(Request $request): View
     {
-        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($request->user());
+        $user = $request->user();
+        ['activeVenue' => $venue, 'accessibleVenues' => $accessibleVenues] = $this->resolveVenues($user);
 
         $today = Carbon::today()->toDateString();
         $now = Carbon::now();
@@ -91,24 +92,19 @@ class OperatorController extends Controller
             ->whereHas('items', fn ($q) => $q->whereDate('booking_date', $today))
             ->count();
 
-        // KPI 2: Today's Revenue (confirmed, dp_paid, paid_in_full, done)
-        $todayRevenue = (int) Booking::where('venue_id', $venue->id)
-            ->whereIn('status', [
-                BookingStatus::Confirmed,
-                BookingStatus::PaidInFull,
-                BookingStatus::DpPaid,
-                BookingStatus::Done,
-                BookingStatus::Completed,
-            ])
-            ->whereHas('items', fn ($q) => $q->whereDate('booking_date', $today))
-            ->sum('paid_amount');
+        // KPI 2: Cash received today, scoped to this cashier's own shift.
+        // Venue-wide revenue is owner-only, so it is never exposed on the operator dashboard.
+        $todayCollectedQuery = Payment::query()
+            ->whereHas('booking', fn ($q) => $q->where('venue_id', $venue->id))
+            ->where('status', PaymentStatus::Paid)
+            ->whereBetween('verified_at', [Carbon::today()->startOfDay(), Carbon::today()->endOfDay()]);
 
-        if ($todayRevenue === 0) {
-            $todayRevenue = (int) Booking::where('venue_id', $venue->id)
-                ->whereIn('status', [BookingStatus::Confirmed, BookingStatus::PaidInFull, BookingStatus::Done, BookingStatus::Completed])
-                ->whereHas('items', fn ($q) => $q->whereDate('booking_date', $today))
-                ->sum('total_amount');
+        if (! $user->isSuperAdmin()) {
+            $todayCollectedQuery->where('verified_by', $user->id);
         }
+
+        $todayCollected = (int) (clone $todayCollectedQuery)->sum('amount');
+        $todayCollectedCount = (clone $todayCollectedQuery)->count();
 
         // KPI 3: Pending verification / confirmation queue
         $pendingVerificationCount = Booking::where('venue_id', $venue->id)
@@ -171,49 +167,51 @@ class OperatorController extends Controller
             ];
         }
 
-        // 7-day revenue summary
-        $weeklyRevenue = [];
-        $weeklyTotal = 0;
+        // 7-day cash summary for this cashier's own shift
+        $weekStart = Carbon::today()->subDays(6)->startOfDay();
+        $weekEnd = Carbon::today()->endOfDay();
+
+        $weeklyCollectedQuery = Payment::query()
+            ->whereHas('booking', fn ($q) => $q->where('venue_id', $venue->id))
+            ->where('status', PaymentStatus::Paid)
+            ->whereBetween('verified_at', [$weekStart, $weekEnd]);
+
+        if (! $user->isSuperAdmin()) {
+            $weeklyCollectedQuery->where('verified_by', $user->id);
+        }
+
+        $collectedByDay = $weeklyCollectedQuery
+            ->selectRaw('DATE(verified_at) as day, SUM(amount) as total')
+            ->groupBy('day')
+            ->pluck('total', 'day');
+
+        $weeklyCollected = [];
+        $weeklyCollectedTotal = 0;
         for ($i = 6; $i >= 0; $i--) {
             $dayDate = Carbon::today()->subDays($i)->toDateString();
-            $dayRevenue = (int) Booking::where('venue_id', $venue->id)
-                ->whereIn('status', [
-                    BookingStatus::Confirmed,
-                    BookingStatus::PaidInFull,
-                    BookingStatus::DpPaid,
-                    BookingStatus::Done,
-                    BookingStatus::Completed,
-                ])
-                ->whereHas('items', fn ($q) => $q->whereDate('booking_date', $dayDate))
-                ->sum('paid_amount');
+            $dayAmount = (int) ($collectedByDay[$dayDate] ?? 0);
 
-            if ($dayRevenue === 0) {
-                $dayRevenue = (int) Booking::where('venue_id', $venue->id)
-                    ->whereIn('status', [BookingStatus::Confirmed, BookingStatus::PaidInFull, BookingStatus::Done, BookingStatus::Completed])
-                    ->whereHas('items', fn ($q) => $q->whereDate('booking_date', $dayDate))
-                    ->sum('total_amount');
-            }
-
-            $weeklyRevenue[] = [
+            $weeklyCollected[] = [
                 'date' => $dayDate,
                 'label' => Carbon::parse($dayDate)->isoFormat('dd'),
-                'amount' => $dayRevenue,
+                'amount' => $dayAmount,
             ];
 
-            $weeklyTotal += $dayRevenue;
+            $weeklyCollectedTotal += $dayAmount;
         }
 
         return view('operator.dashboard', compact(
             'venue',
             'accessibleVenues',
             'todayBookingsCount',
-            'todayRevenue',
+            'todayCollected',
+            'todayCollectedCount',
             'pendingVerificationCount',
             'todayCancelledCount',
             'todayBookings',
             'courtOccupancies',
-            'weeklyRevenue',
-            'weeklyTotal'
+            'weeklyCollected',
+            'weeklyCollectedTotal'
         ));
     }
 

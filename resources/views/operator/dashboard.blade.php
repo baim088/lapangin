@@ -135,17 +135,17 @@
                         </div>
                     </div>
 
-                    {{-- 2. Pendapatan Hari Ini (Finansial / Hijau Sukses) --}}
+                    {{-- 2. Kas Diterima Hari Ini (hanya transaksi yang diproses kasir ini) --}}
                     <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col justify-between shadow-xs hover:border-emerald-200 transition-colors">
                         <div class="flex items-center justify-between">
-                            <span class="text-xs font-semibold text-on-surface-variant">Pendapatan Hari Ini</span>
+                            <span class="text-xs font-semibold text-on-surface-variant">Kas Diterima Hari Ini</span>
                             <div class="w-9 h-9 rounded-xl bg-emerald-50 border border-emerald-100 flex items-center justify-center text-emerald-600">
                                 <span class="material-symbols-outlined text-[20px]">payments</span>
                             </div>
                         </div>
                         <div class="mt-3">
-                            <div class="font-headline text-2xl font-bold text-emerald-600">Rp {{ number_format($todayRevenue, 0, ',', '.') }}</div>
-                            <div class="text-xs text-on-surface-variant mt-1">Booking terkonfirmasi</div>
+                            <div class="font-headline text-2xl font-bold text-emerald-600">Rp {{ number_format($todayCollected, 0, ',', '.') }}</div>
+                            <div class="text-xs text-on-surface-variant mt-1">{{ $todayCollectedCount }} transaksi Anda proses</div>
                         </div>
                     </div>
 
@@ -282,14 +282,14 @@
                             @endforelse
                         </div>
 
-                        {{-- Revenue chart placeholder --}}
+                        {{-- 7-day cash chart (shift-scoped) --}}
                         <div class="bg-surface-white rounded-2xl border border-surface-container-high p-5 flex flex-col gap-4">
-                            <h3 class="font-headline text-sm font-bold text-on-surface">Pendapatan 7 Hari</h3>
+                            <h3 class="font-headline text-sm font-bold text-on-surface">Kas Diterima 7 Hari</h3>
                             @php
-                                $maxRev = max(1, max(array_column($weeklyRevenue, 'amount')));
+                                $maxRev = max(1, max(array_column($weeklyCollected, 'amount')));
                             @endphp
                             <div class="flex items-end gap-1.5 h-24">
-                                @foreach($weeklyRevenue as $wr)
+                                @foreach($weeklyCollected as $wr)
                                 @php
                                     $hPercent = max(8, min(100, (int) round(($wr['amount'] / $maxRev) * 100)));
                                 @endphp
@@ -300,8 +300,8 @@
                                 @endforeach
                             </div>
                             <div class="flex items-center justify-between text-xs text-on-surface-variant border-t border-surface-container-high pt-3">
-                                <span>Total minggu ini</span>
-                                <span class="font-bold text-on-surface">Rp {{ number_format($weeklyTotal, 0, ',', '.') }}</span>
+                                <span>Total 7 hari</span>
+                                <span class="font-bold text-on-surface">Rp {{ number_format($weeklyCollectedTotal, 0, ',', '.') }}</span>
                             </div>
                         </div>
                     </div>
