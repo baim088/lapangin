@@ -1,58 +1,120 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# LapangIn — Smart Sports Venue Booking & Management Platform
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+LapangIn adalah aplikasi web **SaaS reservasi dan manajemen venue olahraga multi-role** berbasis **Laravel 13** dan **Tailwind CSS v4** untuk wilayah DKI Jakarta. Aplikasi ini mendukung pemesanan lapangan (*Futsal, Badminton, Mini Soccer, dan Padel*) dengan mekanisme penguncian slot anti *double-booking*, pembayaran QRIS & Transfer Bank, e-tiket berbasis QR Code, serta dasbor operasional terpisah untuk **Penyewa (Customer)**, **Operator/Kasir**, **Owner**, dan **Super Admin**.
 
-## About Laravel
+---
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+## Tech Stack
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+- **Backend:** PHP `^8.3`, Laravel Framework `^13.17`, `barryvdh/laravel-dompdf` `^3.1`
+- **Frontend:** Blade Templates, Tailwind CSS `^4.0` (`@tailwindcss/vite`), Alpine.js `^3.17.5`, Vite `^8.0`
+- **Tipografi & Tema:** Teko (headline), Nunito Sans & Plus Jakarta Sans (body), Poppins (heading PDF corporate); palet Royal Navy (`#0f2444`), Stadium Gold (`#f8b710`), Action Orange (`#f37920`), serta Corporate Green (`#087B50`)
+- **Database:** SQLite (default `.env.example`) atau MySQL/MariaDB
+- **Testing & Code Style:** PHPUnit `^12.5.12`, Laravel Pint `^1.27`
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+---
 
-## Learning Laravel
+## Fitur Utama per Role
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+### 1. Publik / Guest
+- **Beranda & Quick Slot Finder** (`/`, `/api/quick-slots`): Pencarian cepat ketersediaan slot berdasarkan kategori olahraga, wilayah, dan tanggal.
+- **Katalog & Detail Lapangan** (`/lapangan`, `/lapangan/{slug}`, `/api/lapangan/{slug}/slots`): Filter cabang olahraga, wilayah, pencarian, serta pengecekan jadwal per jam (*Reguler* vs *Prime Time*).
+- **Halaman Informasi:** `/tentang` dan `/kontak`.
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+### 2. Penyewa (Customer)
+- **Dashboard Penyewa** (`/dashboard`): Ringkasan statistik booking dan tab **Mendatang**, **Riwayat** (otomatis memindahkan booking yang tanggal mainnya sudah lewat), serta **Dibatalkan**.
+- **Cari Lapangan Internal** (`/dashboard/cari-lapangan`): Pencarian lapangan langsung di dalam shell dashboard penyewa.
+- **Alur Booking & Pembayaran** (`/booking/{slug}`, `/booking/konfirmasi`, `/booking/sukses`):
+  - Penguncian slot sementara selama **10 menit** (`slot_lock_duration_minutes`).
+  - Pilihan skema **Full Payment** atau **DP** dengan metode **QRIS** dan **Manual Transfer (BCA)** beserta unggah bukti pembayaran.
+- **E-Tiket & QR Code** (`/dashboard/booking/{id}`): Menampilkan kode booking, token check-in, dan **QR Code SVG** yang dibuat langsung di sisi klien (`resources/js/qrcode.js`).
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+### 3. Operator / Kasir Venue
+- **Dashboard Operasional** (`/operator/dashboard`): KPI transaksi hari ini, antrean verifikasi, dan tingkat okupansi per lapangan.
+- **Kelola Jadwal & Blokir Slot** (`/operator/jadwal`): Grid jadwal harian lintas lapangan serta fitur blokir/buka blokir slot untuk maintenance.
+- **Daftar Booking & Validasi Check-In** (`/operator/booking`):
+  - Konfirmasi, tolak, atau batalkan booking; pelunasan *on-site* (`Cash`, `QRIS`, `Manual Transfer`); modal detail transaksi; serta aksi ringkas dropdown (`⋮`).
+  - **Validasi Check-In** (`/operator/booking/checkin`): Verifikasi via `checkin_token` / kode booking, dibuka mulai **1 jam sebelum jam mulai hingga jam selesai bermain** untuk booking yang sudah lunas.
+- **Laporan & Ekspor** (`/operator/laporan`, `/operator/booking/export`, `/operator/laporan/export`): Ekspor **CSV** dan **PDF** (format tabel corporate ber-kop surat LapangIn).
 
-## Agentic Development
+### 4. Owner / Pemilik Venue
+- **Dashboard Bisnis Multi-Venue** (`/owner/dashboard`): Ringkasan omzet, kas masuk riil, piutang, serta performa tiap venue milik owner.
+- **Laporan Keuangan & Monitoring Booking** (`/owner/laporan`, `/owner/booking`): Filter periode (*harian, mingguan, bulanan, kustom tanggal*) dan filter venue, lengkap dengan dropdown **Ekspor CSV & PDF**.
+- **Kelola Lapangan & Pengaturan Jam Operasional** (`/owner/lapangan`):
+  - Tambah lapangan, edit data lapangan, serta toggle status **Aktif / Maintenance**.
+  - Pengaturan **Jam Buka**, **Jam Tutup**, **Mulai Jam Prime**, **Selesai Jam Prime**, serta **Tarif Jam Normal & Jam Prime** langsung dari modal form.
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+### 5. Super Admin
+- **Dashboard Platform** (`/admin/dashboard`): KPI global, daftar user terbaru, serta **Venue Overview (Top 5 GMV tertinggi)**.
+- **Laporan Keuangan Global** (`/admin/laporan`, `/admin/laporan/export`): Monitoring transaksi lintas venue beserta ekspor **CSV & PDF**.
+- **Kelola Venue** (`/admin/venues`): Daftar venue dengan fitur **pencarian** (nama, kota, alamat, telepon, owner), **pagination**, dan edit konfigurasi operasional venue.
+- **Kelola User** (`/admin/users`): Pencarian, filter role, ubah role/penugasan venue operator, dan toggle status akun.
 
+---
+
+## Optimasi Performa & Arsitektur
+
+- **Lazy Loading Gambar:** Komponen Blade `<x-lazy-image>` (`resources/views/components/lazy-image.blade.php`) dengan `loading="lazy"`, `decoding="async"`, fallback gambar lokal, serta pengecualian LCP (`fetchpriority="high"`) untuk logo navbar, hero utama, dan 3 kartu teratas.
+- **Code Splitting QR Generator:** `resources/js/qrcode.js` dimuat via *dynamic import* di `resources/js/app.js` agar hanya diunduh oleh halaman e-tiket.
+- **Proteksi N+1 Query:** `Model::preventLazyLoading(! app()->isProduction())` aktif di `AppServiceProvider`, didukung *eager loading* (`with()`) dan agregasi terkelompok (`groupBy`) pada dashboard Operator, Owner, dan Admin.
+- **Ekspor Terpusat:** `App\Services\ReportExportService` menangani ekspor CSV (UTF-8 BOM) dan PDF corporate A4 Portrait (`resources/views/exports/report-table-pdf.blade.php`) dengan font lokal **Poppins** (`resources/fonts/`).
+
+---
+
+## Instalasi & Menjalankan Secara Lokal
+
+1. **Install dependency PHP & Node.js:**
+   ```bash
+   composer install
+   npm install
+   ```
+
+2. **Konfigurasi environment & key:**
+   ```bash
+   cp .env.example .env
+   php artisan key:generate
+   ```
+
+3. **Migrasi & seed database (tersedia 50+ lapangan dan akun demo):**
+   ```bash
+   php artisan migrate --seed
+   php artisan storage:link
+   ```
+
+4. **Build aset frontend & jalankan server:**
+   ```bash
+   npm run build
+   php artisan serve
+   ```
+   Atau gunakan mode pengembangan bersamaan:
+   ```bash
+   composer run dev
+   ```
+
+---
+
+## Akun Demo (Hasil Seeder)
+
+Seluruh akun bawaan dari `DatabaseSeeder` menggunakan password default **`password`** (login melalui `/login`):
+
+| Role | Email | Cakupan |
+| :--- | :--- | :--- |
+| **Super Admin** | `admin@lapangin.id` | Seluruh platform |
+| **Owner** | `owner.a@lapangin.id`, `owner.b@lapangin.id` | Venue milik masing-masing |
+| **Operator / Kasir** | `operator.a@lapangin.id`, `operator.b@lapangin.id`, `budi@lapangin.id` | Venue penugasan masing-masing |
+
+*(Catatan: `FiftyCourtsSeeder` juga membuat akun operator otomatis per venue dengan pola `operator.<slug-venue>@lapangin.id` dan beberapa akun customer demo.)*
+
+---
+
+## Pengujian & Code Formatting
+
+Jalankan test suite PHPUnit:
 ```bash
-composer require laravel/boost --dev
-
-php artisan boost:install
+php artisan test
 ```
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
-
-## Contributing
-
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
-
-## Code of Conduct
-
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
-
-## Security Vulnerabilities
-
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
-
-## License
-
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+Format kode PHP dengan Laravel Pint:
+```bash
+vendor/bin/pint --dirty --format agent
+```
