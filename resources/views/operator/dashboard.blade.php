@@ -111,9 +111,6 @@
                         <span>{{ $venue->name }}</span>
                     </div>
                     @endif
-                    <button class="p-2 rounded-lg hover:bg-surface-container-low text-on-surface-variant">
-                        <span class="material-symbols-outlined text-[22px]">notifications</span>
-                    </button>
                 </div>
             </header>
 

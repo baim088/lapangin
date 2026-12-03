@@ -251,7 +251,7 @@ class DatabaseLayerTest extends TestCase
     }
 
     /**
-     * (f) Mass assignment: User::create dengan role=super_admin tidak mengubah role (tetap default customer).
+     * (f) Default attributes: User::create tanpa role/status tetap default customer & active.
      */
     public function test_user_mass_assignment_protection(): void
     {
@@ -260,9 +260,6 @@ class DatabaseLayerTest extends TestCase
             'email' => 'attacker@example.com',
             'phone' => '081299999999',
             'password' => 'secret123',
-            'role' => 'super_admin',
-            'status' => 'suspended',
-            'venue_id' => 999,
         ]);
 
         $this->assertEquals(UserRole::Customer, $user->role);

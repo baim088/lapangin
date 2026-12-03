@@ -378,7 +378,7 @@ class BookingPaymentTest extends TestCase
         // 1. Operator confirms
         $service->confirmByOperator($booking, $operator);
         $booking->refresh();
-        $this->assertEquals(BookingStatus::Confirmed, $booking->status);
+        $this->assertEquals(BookingStatus::PaidInFull, $booking->status);
         $this->assertEquals(PaymentStatus::Paid, $booking->payment->status);
         $this->assertEquals($operator->id, $booking->payment->verified_by);
         $this->assertNotNull($booking->payment->verified_at);

@@ -6,6 +6,7 @@ use App\Enums\BookingStatus;
 use App\Enums\CourtStatus;
 use App\Enums\PaymentStatus;
 use App\Enums\SlotBlockType;
+use App\Enums\SportCategory;
 use App\Models\Booking;
 use App\Models\BookingItem;
 use App\Models\Court;
@@ -43,6 +44,7 @@ class CourtCatalogAndAvailabilityTest extends TestCase
             'venue_id' => $this->venue->id,
             'name' => 'Futsal Arena Pro',
             'slug' => 'futsal-arena-pro',
+            'sport_category' => SportCategory::Futsal,
             'price_regular' => 150000,
             'price_prime' => 220000,
             'status' => CourtStatus::Active,

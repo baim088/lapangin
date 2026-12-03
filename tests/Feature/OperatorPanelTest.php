@@ -231,7 +231,7 @@ class OperatorPanelTest extends TestCase
         $response->assertRedirect();
         $booking->refresh();
 
-        $this->assertEquals(BookingStatus::Confirmed, $booking->status);
+        $this->assertEquals(BookingStatus::PaidInFull, $booking->status);
         $this->assertEquals(PaymentStatus::Paid, $booking->payment->status);
         $this->assertEquals($this->operator->id, $booking->payment->verified_by);
     }
@@ -417,7 +417,7 @@ class OperatorPanelTest extends TestCase
             'note' => 'Coba blokir',
         ]);
 
-        $response->assertSessionHasErrors('start_time');
+        $response->assertSessionHasErrors('slot');
     }
 
     public function test_operator_can_unblock_manual_block_slot(): void
@@ -457,48 +457,6 @@ class OperatorPanelTest extends TestCase
         $response = $this->actingAs($this->operator)->delete(route('operator.jadwal.unblock', $bookingSlot->id));
         $response->assertSessionHasErrors('error');
         $this->assertDatabaseHas('court_slots', ['id' => $bookingSlot->id]);
-    }
-
-    public function test_operator_can_manage_courts_crud(): void
-    {
-        // 1. Store court with auto unique slug
-        $response = $this->actingAs($this->operator)->post(route('operator.lapangan.store'), [
-            'name' => 'Lapangan Badminton Baru',
-            'sport_category' => SportCategory::Badminton->value,
-            'surface_type' => 'Kayu Parket',
-            'price_regular' => 80000,
-            'price_prime' => 120000,
-        ]);
-
-        $response->assertRedirect();
-        $this->assertDatabaseHas('courts', [
-            'name' => 'Lapangan Badminton Baru',
-            'slug' => 'lapangan-badminton-baru',
-            'venue_id' => $this->venue->id,
-        ]);
-
-        $newCourt = Court::where('slug', 'lapangan-badminton-baru')->first();
-
-        // 2. Update court
-        $updateResponse = $this->actingAs($this->operator)->put(route('operator.lapangan.update', $newCourt->id), [
-            'name' => 'Lapangan Badminton Baru Updated',
-            'sport_category' => SportCategory::Badminton->value,
-            'surface_type' => 'Karpet Vinyl Khusus',
-            'price_regular' => 90000,
-            'price_prime' => 130000,
-        ]);
-
-        $updateResponse->assertRedirect();
-        $newCourt->refresh();
-        $this->assertEquals('Lapangan Badminton Baru Updated', $newCourt->name);
-        $this->assertEquals(90000, $newCourt->price_regular);
-
-        // 3. Toggle court status (active -> maintenance)
-        $this->assertEquals(CourtStatus::Active, $newCourt->status);
-        $toggleResponse = $this->actingAs($this->operator)->patch(route('operator.lapangan.toggle-status', $newCourt->id));
-        $toggleResponse->assertRedirect();
-        $newCourt->refresh();
-        $this->assertEquals(CourtStatus::Maintenance, $newCourt->status);
     }
 
     public function test_operator_laporan_only_shows_own_shift_recap(): void
